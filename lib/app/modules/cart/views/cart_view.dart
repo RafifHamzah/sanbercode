@@ -88,22 +88,79 @@ class CartView extends GetView<CartController> {
           );
         }
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: controller.items.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final item = controller.items[index];
-            return _CartItemCard(
-              item: item,
-              isDark: isDark,
-              onDecrement: () =>
-                  controller.updateQuantity(item, item.quantity - 1),
-              onIncrement: () =>
-                  controller.updateQuantity(item, item.quantity + 1),
-              onRemove: () => controller.removeItem(item),
-            );
-          },
+        return Column(
+          children: [
+            // 1. Header "Pilih Semua" di atas daftar belanja (Selective Checkout)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurfaceCard : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: controller.isAllSelected,
+                    onChanged: controller.toggleSelectAll,
+                    activeColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  Text(
+                    'Pilih Semua (${controller.items.length})',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Text(
+                      '${controller.selectedItemIds.length} dipilih',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: controller.items.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final item = controller.items[index];
+                  return _CartItemCard(
+                    item: item,
+                    isDark: isDark,
+                    isSelected: controller.selectedItemIds.contains(item.id),
+                    onToggleSelect: () => controller.toggleSelectItem(item.id),
+                    // Defensive UX: kuantitas 1 dikurangi = konfirmasi hapus
+                    onDecrement: () => item.quantity <= 1
+                        ? _confirmRemoveItem(item)
+                        : controller.updateQuantity(item, item.quantity - 1),
+                    onIncrement: () =>
+                        controller.updateQuantity(item, item.quantity + 1),
+                    onRemove: () => _confirmRemoveItem(item),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       }),
       bottomNavigationBar: Obx(() {
@@ -114,10 +171,12 @@ class CartView extends GetView<CartController> {
   }
 
   Widget _buildOrderSummary(BuildContext context, bool isDark) {
-    final textColor =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textColor = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
+    final secondaryColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -137,7 +196,7 @@ class CartView extends GetView<CartController> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _SummaryRow(
-              label: 'Subtotal',
+              label: 'Subtotal (${controller.selectedItemCount} barang)',
               value: formatRupiah(controller.subtotal),
               color: secondaryColor,
             ),
@@ -163,10 +222,17 @@ class CartView extends GetView<CartController> {
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
+              // Tombol checkout protektif (disabled jika 0 item dipilih)
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.payment_rounded),
-                label: const Text('Lanjut ke Pembayaran'),
-                onPressed: () => Get.toNamed(Routes.CHECKOUT),
+                label: Text(
+                  controller.selectedItems.isEmpty
+                      ? 'Pilih Item untuk Checkout'
+                      : 'Lanjut ke Pembayaran (${controller.selectedItemCount})',
+                ),
+                onPressed: controller.selectedItems.isEmpty
+                    ? null
+                    : () => Get.toNamed(Routes.CHECKOUT),
               ),
             ),
           ],
@@ -174,11 +240,32 @@ class CartView extends GetView<CartController> {
       ),
     );
   }
+
+  // Dialog konfirmasi penghapusan item keranjang belanja (Defensive UX)
+  void _confirmRemoveItem(CartItemModel cartItem) {
+    Get.defaultDialog(
+      title: 'Hapus dari Keranjang?',
+      middleText:
+          'Apakah kamu yakin ingin menghapus ${cartItem.product.title} (Ukuran ${cartItem.size})?',
+      textConfirm: 'Ya, Hapus',
+      textCancel: 'Batal',
+      confirmTextColor: Colors.white,
+      cancelTextColor: AppColors.primary,
+      buttonColor: AppColors.error,
+      radius: 12,
+      onConfirm: () {
+        controller.removeItem(cartItem);
+        Get.back();
+      },
+    );
+  }
 }
 
 class _CartItemCard extends StatelessWidget {
   final CartItemModel item;
   final bool isDark;
+  final bool isSelected;
+  final VoidCallback onToggleSelect;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
   final VoidCallback onRemove;
@@ -186,6 +273,8 @@ class _CartItemCard extends StatelessWidget {
   const _CartItemCard({
     required this.item,
     required this.isDark,
+    required this.isSelected,
+    required this.onToggleSelect,
     required this.onDecrement,
     required this.onIncrement,
     required this.onRemove,
@@ -193,34 +282,43 @@ class _CartItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryTextColor =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final primaryTextColor = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurfaceCard : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          color: isSelected
+              ? AppColors.primary.withAlpha(120)
+              : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
         ),
       ),
       child: Row(
         children: [
+          // 2. Checkbox seleksi per item di sebelah kiri thumbnail produk
+          Checkbox(
+            value: isSelected,
+            onChanged: (_) => onToggleSelect(),
+            activeColor: AppColors.primary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: 80,
               height: 80,
-              color: isDark
-                  ? const Color(0xFF1E293B)
-                  : const Color(0xFFF1F5F9),
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
               child: Image.network(
                 item.product.image,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.image_not_supported_outlined,
-                ),
+                errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.image_not_supported_outlined),
               ),
             ),
           ),
@@ -272,7 +370,9 @@ class _CartItemCard extends StatelessWidget {
                       : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: Row(

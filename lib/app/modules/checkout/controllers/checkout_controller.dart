@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../data/models/cart_item_model.dart';
 import '../../../data/models/order_model.dart';
 import '../../../routes/app_pages.dart';
 import '../../cart/controllers/cart_controller.dart';
@@ -53,8 +54,11 @@ class CheckoutController extends GetxController {
 
   double get discount => appliedCouponCode.value == null ? 0 : discountAmount;
 
+  /// Sesi 11: Hanya item yang dicentang di keranjang yang diproses checkout.
+  List<CartItemModel> get itemsToCheckout => cartController.selectedItems;
+
   double get courierFee =>
-      cartController.items.isEmpty ? 0 : selectedCourier.fee.toDouble();
+      itemsToCheckout.isEmpty ? 0 : selectedCourier.fee.toDouble();
 
   double get total =>
       (cartController.subtotal + cartController.tax + courierFee - discount)
@@ -94,10 +98,10 @@ class CheckoutController extends GetxController {
   Future<void> placeOrder() async {
     if (isSubmitting.value) return;
     if (!validateShippingForm()) return;
-    if (cartController.items.isEmpty) {
+    if (itemsToCheckout.isEmpty) {
       Get.snackbar(
-        'Keranjang Kosong',
-        'Tambahkan sepatu ke keranjang sebelum membuat pesanan.',
+        'Belum Ada Item Dipilih',
+        'Centang minimal satu sepatu di keranjang sebelum membuat pesanan.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppColors.warning,
         colorText: Colors.white,
@@ -122,7 +126,8 @@ class CheckoutController extends GetxController {
         shippingAddress: addressController.text.trim(),
         courier: selectedCourierLabel,
         paymentMethod: selectedPaymentMethodLabel,
-        items: cartController.items
+        // Mengambil HANYA item keranjang yang dicentang (Selective Checkout)
+        items: itemsToCheckout
             .map(
               (cartItem) => OrderItemModel(
                 productId: cartItem.product.id,
@@ -146,8 +151,9 @@ class CheckoutController extends GetxController {
       // Tulis dokumen ke root collection 'orders' dengan ID unik
       await firestore.collection('orders').doc(orderId).set(order.toMap());
 
-      // Kosongkan keranjang belanja dari memori lokal Hive
-      cartController.clearCart();
+      // Kosongkan HANYA item yang di-checkout; item yang tidak dicentang
+      // tetap aman tersimpan di keranjang belanja (Hive).
+      await cartController.removeSelectedItemsAsync();
 
       // Tampilkan notifikasi sukses dan pindahkan halaman secara otomatis
       Get.offAllNamed(Routes.ORDERS);

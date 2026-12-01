@@ -7,8 +7,6 @@ class WishlistBinding extends Bindings {
   @override
   void dependencies() {
     CartBinding.ensureRegistered();
-    Get.lazyPut<WishlistController>(
-      () => WishlistController(),
-    );
+    Get.lazyPut<WishlistController>(() => WishlistController());
   }
 }

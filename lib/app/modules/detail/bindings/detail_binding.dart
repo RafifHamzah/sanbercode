@@ -7,8 +7,6 @@ class DetailBinding extends Bindings {
   @override
   void dependencies() {
     CartBinding.ensureRegistered();
-    Get.lazyPut<DetailController>(
-      () => DetailController(),
-    );
+    Get.lazyPut<DetailController>(() => DetailController());
   }
 }

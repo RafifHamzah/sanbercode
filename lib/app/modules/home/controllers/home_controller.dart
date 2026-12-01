@@ -24,14 +24,65 @@ class HomeController extends GetxController {
 
   final categories = const ['Semua', 'Mens Shoes'];
 
+  // Sesi 11: State Pencarian & Pengurutan (Sorting)
+  static const sortOptions = <String, String>{
+    'default': 'Rekomendasi',
+    'price_low': 'Harga: Terendah ke Tertinggi',
+    'price_high': 'Harga: Tertinggi ke Terendah',
+    'rating': 'Rating Tertinggi',
+  };
+
+  /// Teks yang sedang diketik (langsung berubah, dipakai untuk ikon X).
+  final searchQuery = ''.obs;
+
+  /// Kata kunci yang benar-benar dipakai untuk memfilter katalog.
+  /// Hanya diperbarui oleh worker debounce setelah jeda 300ms.
+  final appliedQuery = ''.obs;
+  final sortBy = 'default'.obs;
+  final searchController = TextEditingController();
+  Worker? _searchWorker;
+
+  bool get isFilterActive =>
+      sortBy.value != 'default' || selectedCategory.value != 'Semua';
+
+  /// Getter gabungan: filter kategori + kata kunci + pengurutan.
   List<ProductModel> get filteredProducts {
+    // Duplikasi list agar sort() tidak merusak urutan data asli.
+    var list = products.toList();
+
+    // Filter 1: Kategori Produk
     final category = selectedCategory.value;
-    if (category == 'Semua') return products.toList(growable: false);
-    return products
-        .where(
-          (product) => product.category.toLowerCase() == category.toLowerCase(),
-        )
-        .toList(growable: false);
+    if (category != 'Semua') {
+      list = list
+          .where((p) => p.category.toLowerCase() == category.toLowerCase())
+          .toList();
+    }
+
+    // Filter 2: Kata Kunci Pencarian (Nama & Deskripsi)
+    final query = appliedQuery.value.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      list = list
+          .where(
+            (p) =>
+                p.name.toLowerCase().contains(query) ||
+                p.description.toLowerCase().contains(query),
+          )
+          .toList();
+    }
+
+    // Filter 3: Pengurutan (Sorting)
+    switch (sortBy.value) {
+      case 'price_low':
+        list.sort((a, b) => a.price.compareTo(b.price));
+      case 'price_high':
+        list.sort((a, b) => b.price.compareTo(a.price));
+      case 'rating':
+        list.sort((a, b) => b.rating.compareTo(a.rating));
+      default:
+        break;
+    }
+
+    return list;
   }
 
   int get cartItemCount => cartController.totalItemCount;
@@ -42,6 +93,12 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    // Worker GetX Debounce: menunggu jeda hening 300ms sebelum memfilter katalog
+    _searchWorker = debounce<String>(
+      searchQuery,
+      (value) => appliedQuery.value = value,
+      time: const Duration(milliseconds: 300),
+    );
     unawaited(fetchProducts(showFeedback: false));
   }
 
@@ -63,10 +120,7 @@ class HomeController extends GetxController {
               duration: const Duration(seconds: 2),
               backgroundColor: const Color(0xFF10B981),
               colorText: Colors.white,
-              icon: const Icon(
-                Icons.cloud_done_rounded,
-                color: Colors.white,
-              ),
+              icon: const Icon(Icons.cloud_done_rounded, color: Colors.white),
               margin: const EdgeInsets.all(16),
               borderRadius: 12,
             );
@@ -82,10 +136,7 @@ class HomeController extends GetxController {
               duration: const Duration(seconds: 3),
               backgroundColor: const Color(0xFFEF4444),
               colorText: Colors.white,
-              icon: const Icon(
-                Icons.cloud_off_rounded,
-                color: Colors.white,
-              ),
+              icon: const Icon(Icons.cloud_off_rounded, color: Colors.white),
               margin: const EdgeInsets.all(16),
               borderRadius: 12,
             );
@@ -102,5 +153,30 @@ class HomeController extends GetxController {
 
   void toggleFavorite(ProductModel product) {
     cartController.toggleFavorite(product);
+  }
+
+  // Helper Method Interaksi UI
+  void onSearchChanged(String value) => searchQuery.value = value;
+
+  void clearSearch() {
+    searchController.clear();
+    searchQuery.value = '';
+    appliedQuery.value = '';
+  }
+
+  void setSortBy(String sortOption) => sortBy.value = sortOption;
+
+  void resetFilters() {
+    clearSearch();
+    selectedCategory.value = 'Semua';
+    sortBy.value = 'default';
+  }
+
+  @override
+  void onClose() {
+    _searchWorker?.dispose();
+    // Wajib: bersihkan memory controller input teks
+    searchController.dispose();
+    super.onClose();
   }
 }

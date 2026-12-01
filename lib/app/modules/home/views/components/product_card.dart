@@ -196,7 +196,7 @@ class ProductCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Icon(
-                              Icons.add_shopping_cart_rounded,
+                              Icons.add_rounded,
                               size: 16,
                               color: Colors.white,
                             ),

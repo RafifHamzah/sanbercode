@@ -246,7 +246,7 @@ class CheckoutView extends GetView<CheckoutController> {
                     const SizedBox(height: 12),
                     Obx(
                       () => _buildPriceRow(
-                        'Total Harga Barang (${controller.cartController.totalItemCount} item)',
+                        'Total Harga Barang (${controller.cartController.selectedItemCount} item)',
                         formatRupiah(controller.cartController.subtotal),
                         isDark,
                       ),

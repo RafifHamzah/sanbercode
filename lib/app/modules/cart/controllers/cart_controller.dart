@@ -15,15 +15,32 @@ class CartController extends GetxController {
   final items = <CartItemModel>[].obs;
   final favoriteProducts = <String, ProductModel>{}.obs;
 
+  // Sesi 11: State Selective Checkout (disimpan di controller, bukan di Hive)
+  final selectedItemIds = <String>{}.obs;
+
+  /// Total seluruh pasang sepatu di keranjang (untuk badge ikon keranjang).
   int get totalItemCount =>
       items.fold(0, (total, item) => total + item.quantity);
 
+  /// Daftar item yang sedang dicentang untuk checkout.
+  List<CartItemModel> get selectedItems =>
+      items.where((item) => selectedItemIds.contains(item.id)).toList();
+
+  /// Apakah seluruh item di keranjang sedang dicentang?
+  bool get isAllSelected =>
+      items.isNotEmpty && selectedItemIds.length == items.length;
+
+  /// Total jumlah pasang sepatu yang dipilih untuk checkout.
+  int get selectedItemCount =>
+      selectedItems.fold(0, (total, item) => total + item.quantity);
+
+  /// Subtotal belanja (hanya menghitung item yang dicentang).
   double get subtotal =>
-      items.fold(0, (total, item) => total + item.totalPrice);
+      selectedItems.fold(0, (total, item) => total + item.totalPrice);
 
   double get tax => (subtotal * taxRate).roundToDouble();
 
-  double get shipping => items.isEmpty ? 0 : shippingCost;
+  double get shipping => selectedItems.isEmpty ? 0 : shippingCost;
 
   double get total => subtotal + tax + shipping;
 
@@ -32,6 +49,7 @@ class CartController extends GetxController {
     super.onInit();
     if (localDataSource != null) {
       items.assignAll(localDataSource!.getCartItems());
+      selectedItemIds.assignAll(items.map((item) => item.id));
       ever<List<CartItemModel>>(items, (items) {
         localDataSource?.saveCartItems(items);
       });
@@ -53,6 +71,7 @@ class CartController extends GetxController {
       items.add(
         CartItemModel(product: product, size: size, quantity: quantity),
       );
+      selectedItemIds.add(itemId);
       localDataSource?.saveCartItems(items.toList());
       return;
     }
@@ -61,6 +80,7 @@ class CartController extends GetxController {
     items[index] = existingItem.copyWith(
       quantity: existingItem.quantity + quantity,
     );
+    selectedItemIds.add(itemId);
     localDataSource?.saveCartItems(items.toList());
   }
 
@@ -69,6 +89,7 @@ class CartController extends GetxController {
     if (index == -1) return;
     if (quantity <= 0) {
       items.removeAt(index);
+      selectedItemIds.remove(item.id);
       localDataSource?.saveCartItems(items.toList());
       return;
     }
@@ -78,11 +99,39 @@ class CartController extends GetxController {
 
   void removeItem(CartItemModel item) {
     items.removeWhere((cartItem) => cartItem.id == item.id);
+    selectedItemIds.remove(item.id);
     localDataSource?.saveCartItems(items.toList());
+  }
+
+  // Toggle pilihan checkbox pada 1 item belanja
+  void toggleSelectItem(String cartItemId) {
+    if (selectedItemIds.contains(cartItemId)) {
+      selectedItemIds.remove(cartItemId);
+    } else {
+      selectedItemIds.add(cartItemId);
+    }
+  }
+
+  // Centang semua / batalkan centang semua item
+  void toggleSelectAll(bool? selectAll) {
+    if (selectAll == true) {
+      selectedItemIds.assignAll(items.map((item) => item.id));
+    } else {
+      selectedItemIds.clear();
+    }
+  }
+
+  // Hapus hanya item-item yang sedang dicentang setelah checkout sukses
+  Future<void> removeSelectedItemsAsync() async {
+    final idsToRemove = selectedItemIds.toSet();
+    items.removeWhere((item) => idsToRemove.contains(item.id));
+    selectedItemIds.clear();
+    await localDataSource?.saveCartItems(items.toList());
   }
 
   void clearCart() {
     items.clear();
+    selectedItemIds.clear();
     localDataSource?.clearCartItems();
   }
 
