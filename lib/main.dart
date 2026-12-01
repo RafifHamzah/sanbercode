@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/core/services/auth_service.dart';
@@ -11,8 +12,13 @@ import 'app/routes/app_pages.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
+  // Sesi 06: Pastikan engine Flutter terinisialisasi
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Sesi 10: Inisialisasi locale formatting untuk penanggalan bahasa Indonesia (id_ID)
+  await initializeDateFormatting('id_ID', null);
+
+  // Sesi 09: Inisialisasi Firebase Core
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final preferences = await SharedPreferences.getInstance();

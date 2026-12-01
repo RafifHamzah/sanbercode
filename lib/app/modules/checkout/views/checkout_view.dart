@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:e_commerce/app/core/theme/app_colors.dart';
 import 'package:e_commerce/app/core/utils/currency_formatter.dart';
-import 'package:e_commerce/app/routes/app_pages.dart';
 import '../controllers/checkout_controller.dart';
 
 class CheckoutView extends GetView<CheckoutController> {
@@ -11,7 +10,6 @@ class CheckoutView extends GetView<CheckoutController> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selectedPaymentMethod = 0.obs;
 
     return Scaffold(
       appBar: AppBar(
@@ -110,6 +108,43 @@ class CheckoutView extends GetView<CheckoutController> {
               ),
               const SizedBox(height: 24),
 
+              // Pilihan Kurir Pengiriman
+              Text(
+                'Kurir Pengiriman',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: isDark
+                      ? AppColors.darkTextPrimary
+                      : AppColors.lightTextPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Obx(
+                () => Column(
+                  children: [
+                    for (
+                      var i = 0;
+                      i < CheckoutController.courierOptions.length;
+                      i++
+                    ) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      _buildPaymentOption(
+                        index: i,
+                        title: CheckoutController.courierOptions[i].label,
+                        subtitle:
+                            'Estimasi ${CheckoutController.courierOptions[i].estimate} • ${formatRupiah(CheckoutController.courierOptions[i].fee)}',
+                        icon: Icons.local_shipping_outlined,
+                        selectedIndex: controller.selectedCourierIndex.value,
+                        onTap: () => controller.selectedCourierIndex.value = i,
+                        isDark: isDark,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
               // Pilihan Metode Pembayaran
               Text(
                 'Metode Pembayaran',
@@ -130,9 +165,9 @@ class CheckoutView extends GetView<CheckoutController> {
                       title: 'COD (Bayar di Tempat)',
                       subtitle:
                           'Bayar tunai kepada kurir saat sneakers sampai di rumah',
-                      icon: Icons.local_shipping_outlined,
-                      selectedIndex: selectedPaymentMethod.value,
-                      onTap: () => selectedPaymentMethod.value = 0,
+                      icon: Icons.payments_outlined,
+                      selectedIndex: controller.selectedPaymentIndex.value,
+                      onTap: () => controller.selectedPaymentIndex.value = 0,
                       isDark: isDark,
                     ),
                     const SizedBox(height: 10),
@@ -142,8 +177,8 @@ class CheckoutView extends GetView<CheckoutController> {
                       subtitle:
                           'Verifikasi pesanan otomatis via Virtual Account',
                       icon: Icons.account_balance_outlined,
-                      selectedIndex: selectedPaymentMethod.value,
-                      onTap: () => selectedPaymentMethod.value = 1,
+                      selectedIndex: controller.selectedPaymentIndex.value,
+                      onTap: () => controller.selectedPaymentIndex.value = 1,
                       isDark: isDark,
                     ),
                   ],
@@ -228,13 +263,23 @@ class CheckoutView extends GetView<CheckoutController> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _buildPriceRow(
-                      'Ongkos Kirim',
-                      controller.cartController.shipping == 0
-                          ? 'GRATIS'
-                          : formatRupiah(controller.cartController.shipping),
-                      isDark,
-                      isFree: controller.cartController.shipping == 0,
+                    Obx(
+                      () => _buildPriceRow(
+                        'PPN (11%)',
+                        formatRupiah(controller.cartController.tax),
+                        isDark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Obx(
+                      () => _buildPriceRow(
+                        'Ongkos Kirim (${controller.selectedCourierLabel})',
+                        controller.courierFee == 0
+                            ? 'GRATIS'
+                            : formatRupiah(controller.courierFee),
+                        isDark,
+                        isFree: controller.courierFee == 0,
+                      ),
                     ),
                     const Divider(height: 20),
                     Row(
@@ -283,29 +328,27 @@ class CheckoutView extends GetView<CheckoutController> {
           ],
         ),
         child: SafeArea(
-          child: ElevatedButton.icon(
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: const Text('Bayar Sekarang & Buat Pesanan'),
-            onPressed: () {
-              if (!controller.validateShippingForm()) return;
-              Get.defaultDialog(
-                title: 'Pesanan Berhasil! 🎉',
-                titleStyle: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-                middleText:
-                    'Terima kasih! Pesanan sneakers impianmu sedang diproses dan tersimpan ke cloud.',
-                textConfirm: 'Lihat Riwayat Pesanan',
-                confirmTextColor: Colors.white,
-                buttonColor: AppColors.primary,
-                onConfirm: () {
-                  Get.back();
-                  controller.cartController.clearCart();
-                  Get.offAllNamed(Routes.ORDERS);
-                },
-              );
-            },
+          child: Obx(
+            () => ElevatedButton.icon(
+              icon: controller.isSubmitting.value
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline_rounded),
+              label: Text(
+                controller.isSubmitting.value
+                    ? 'Menyimpan Pesanan...'
+                    : 'Bayar Sekarang',
+              ),
+              onPressed: controller.isSubmitting.value
+                  ? null
+                  : controller.placeOrder,
+            ),
           ),
         ),
       ),
