@@ -31,8 +31,8 @@ class DetailView extends GetView<DetailController> {
                     : Icons.favorite_border_rounded,
                 color: controller.isFavorite ? AppColors.error : null,
               ),
-              onPressed: () {
-                controller.toggleFavorite();
+              onPressed: () async {
+                await controller.toggleFavorite();
                 Get.snackbar(
                   controller.isFavorite
                       ? 'Wishlist Ditambahkan'

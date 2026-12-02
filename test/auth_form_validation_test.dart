@@ -21,10 +21,12 @@ void main() {
       expect(controller.validateEmail(' user@example.com '), isNull);
     });
 
-    test('requires a password with at least six characters', () {
+    test('requires six characters and at least one digit', () {
       expect(controller.validatePassword(''), isNotNull);
       expect(controller.validatePassword('12345'), isNotNull);
+      expect(controller.validatePassword('abcdef'), isNotNull);
       expect(controller.validatePassword('123456'), isNull);
+      expect(controller.validatePassword('abcde1'), isNull);
     });
   });
 
@@ -45,11 +47,13 @@ void main() {
       expect(controller.validateName('Rafi Hamzah'), isNull);
     });
 
-    test('validates email format and password length', () {
+    test('validates email format and password requirements', () {
       expect(controller.validateEmail('invalid'), isNotNull);
       expect(controller.validateEmail('user@example.com'), isNull);
       expect(controller.validatePassword('12345'), isNotNull);
+      expect(controller.validatePassword('abcdef'), isNotNull);
       expect(controller.validatePassword('123456'), isNull);
+      expect(controller.validatePassword('secret1'), isNull);
     });
 
     test('requires confirmation to match the password', () {

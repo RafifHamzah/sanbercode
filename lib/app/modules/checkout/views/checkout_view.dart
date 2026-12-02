@@ -205,7 +205,7 @@ class CheckoutView extends GetView<CheckoutController> {
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
                         labelText: 'Masukkan kode kupon',
-                        hintText: 'Contoh: SNEKISA',
+                        hintText: 'SMKBISA atau KICKS10',
                       ),
                     ),
                   ),

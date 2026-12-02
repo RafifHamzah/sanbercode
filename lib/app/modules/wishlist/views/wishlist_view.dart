@@ -33,8 +33,8 @@ class WishlistView extends GetView<WishlistController> {
                 textConfirm: 'Kosongkan',
                 textCancel: 'Batal',
                 confirmTextColor: Colors.white,
-                onConfirm: () {
-                  controller.clearFavorites();
+                onConfirm: () async {
+                  await controller.clearWishlist();
                   Get.back();
                   Get.snackbar(
                     'Wishlist dikosongkan',
@@ -193,8 +193,8 @@ class WishlistView extends GetView<WishlistController> {
                             Icons.favorite_rounded,
                             color: AppColors.error,
                           ),
-                          onPressed: () {
-                            controller.removeFavorite(product);
+                          onPressed: () async {
+                            await controller.removeFavorite(product);
                             Get.snackbar(
                               'Dihapus',
                               '${product.title} dihapus dari wishlist.',

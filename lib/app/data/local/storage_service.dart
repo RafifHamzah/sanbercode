@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cart_local_datasource.dart';
 import '../models/cart_item_model.dart';
 import '../models/product_model.dart';
 
@@ -21,6 +22,9 @@ class StorageService extends GetxService {
     }
     if (!Hive.isAdapterRegistered(1)) {
       Hive.registerAdapter(CartItemModelAdapter());
+    }
+    if (!Hive.isBoxOpen(CartLocalDataSourceImpl.boxName)) {
+      await Hive.openBox<CartItemModel>(CartLocalDataSourceImpl.boxName);
     }
     _preferences = await SharedPreferences.getInstance();
     themeMode = _preferences.getBool(_darkThemeKey) == true

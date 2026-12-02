@@ -8,6 +8,9 @@ import '../remote/product_remote_datasource.dart';
 
 abstract interface class ProductRepository {
   Future<Result<List<ProductModel>, String>> fetchProducts();
+  List<ProductModel> getWishlist();
+  Future<bool> toggleWishlist(ProductModel product);
+  Future<void> clearWishlist();
 }
 
 class ProductRepositoryImpl implements ProductRepository {
@@ -15,6 +18,31 @@ class ProductRepositoryImpl implements ProductRepository {
   final ProductLocalDataSource? localDataSource;
 
   const ProductRepositoryImpl(this.remoteDataSource, [this.localDataSource]);
+
+  ProductLocalDataSource get _localDataSource {
+    final dataSource = localDataSource;
+    if (dataSource == null) {
+      throw StateError('ProductLocalDataSource belum diinisialisasi.');
+    }
+    return dataSource;
+  }
+
+  @override
+  List<ProductModel> getWishlist() => _localDataSource.getWishlist();
+
+  @override
+  Future<bool> toggleWishlist(ProductModel product) async {
+    final dataSource = _localDataSource;
+    if (dataSource.getWishlist().any((item) => item.id == product.id)) {
+      await dataSource.removeFromWishlist(product.id);
+      return false;
+    }
+    await dataSource.addToWishlist(product);
+    return true;
+  }
+
+  @override
+  Future<void> clearWishlist() => _localDataSource.clearWishlist();
 
   @override
   Future<Result<List<ProductModel>, String>> fetchProducts() async {

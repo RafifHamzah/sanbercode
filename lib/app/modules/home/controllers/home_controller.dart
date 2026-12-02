@@ -99,7 +99,15 @@ class HomeController extends GetxController {
       (value) => appliedQuery.value = value,
       time: const Duration(milliseconds: 300),
     );
+    syncFavorites();
     unawaited(fetchProducts(showFeedback: false));
+  }
+
+  void syncFavorites() {
+    final favorites = productRepository.getWishlist();
+    cartController.favoriteProducts.assignAll({
+      for (final product in favorites) product.id: product,
+    });
   }
 
   Future<void> fetchProducts({bool showFeedback = true}) async {
@@ -151,8 +159,9 @@ class HomeController extends GetxController {
     selectedCategory.value = category;
   }
 
-  void toggleFavorite(ProductModel product) {
-    cartController.toggleFavorite(product);
+  Future<void> toggleFavorite(ProductModel product) async {
+    await productRepository.toggleWishlist(product);
+    syncFavorites();
   }
 
   // Helper Method Interaksi UI

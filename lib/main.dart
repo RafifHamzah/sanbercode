@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/core/services/auth_service.dart';
 import 'app/core/theme/app_theme.dart';
+import 'app/data/local/cart_local_datasource.dart';
 import 'app/data/local/product_local_datasource.dart';
 import 'app/data/local/storage_service.dart';
 import 'app/routes/app_pages.dart';
@@ -36,6 +37,12 @@ Future<void> main() async {
 
   await Get.putAsync<ProductLocalDataSource>(() async {
     final localDataSource = ProductLocalDataSourceImpl();
+    await localDataSource.init();
+    return localDataSource;
+  }, permanent: true);
+
+  await Get.putAsync<CartLocalDataSource>(() async {
+    final localDataSource = CartLocalDataSourceImpl();
     await localDataSource.init();
     return localDataSource;
   }, permanent: true);

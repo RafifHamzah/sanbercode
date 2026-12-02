@@ -1,13 +1,15 @@
 import 'package:get/get.dart';
 
+import '../../../data/local/cart_local_datasource.dart';
 import '../../../data/local/product_local_datasource.dart';
 import '../../../data/models/cart_item_model.dart';
 import '../../../data/models/product_model.dart';
 
 class CartController extends GetxController {
-  CartController({this.localDataSource});
+  CartController({this.cartLocalDataSource, this.productLocalDataSource});
 
-  final ProductLocalDataSource? localDataSource;
+  final CartLocalDataSource? cartLocalDataSource;
+  final ProductLocalDataSource? productLocalDataSource;
 
   static const taxRate = 0.11;
   static const shippingCost = 25000.0;
@@ -47,14 +49,13 @@ class CartController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    if (localDataSource != null) {
-      items.assignAll(localDataSource!.getCartItems());
+    if (cartLocalDataSource != null) {
+      items.assignAll(cartLocalDataSource!.getItems());
       selectedItemIds.assignAll(items.map((item) => item.id));
-      ever<List<CartItemModel>>(items, (items) {
-        localDataSource?.saveCartItems(items);
-      });
+    }
+    if (productLocalDataSource != null) {
       favoriteProducts.assignAll({
-        for (final product in localDataSource!.getWishlist())
+        for (final product in productLocalDataSource!.getWishlist())
           product.id: product,
       });
     }
@@ -72,7 +73,7 @@ class CartController extends GetxController {
         CartItemModel(product: product, size: size, quantity: quantity),
       );
       selectedItemIds.add(itemId);
-      localDataSource?.saveCartItems(items.toList());
+      cartLocalDataSource?.saveItems(items.toList());
       return;
     }
 
@@ -81,7 +82,7 @@ class CartController extends GetxController {
       quantity: existingItem.quantity + quantity,
     );
     selectedItemIds.add(itemId);
-    localDataSource?.saveCartItems(items.toList());
+    cartLocalDataSource?.saveItems(items.toList());
   }
 
   void updateQuantity(CartItemModel item, int quantity) {
@@ -90,17 +91,17 @@ class CartController extends GetxController {
     if (quantity <= 0) {
       items.removeAt(index);
       selectedItemIds.remove(item.id);
-      localDataSource?.saveCartItems(items.toList());
+      cartLocalDataSource?.saveItems(items.toList());
       return;
     }
     items[index] = items[index].copyWith(quantity: quantity);
-    localDataSource?.saveCartItems(items.toList());
+    cartLocalDataSource?.saveItems(items.toList());
   }
 
   void removeItem(CartItemModel item) {
     items.removeWhere((cartItem) => cartItem.id == item.id);
     selectedItemIds.remove(item.id);
-    localDataSource?.saveCartItems(items.toList());
+    cartLocalDataSource?.saveItems(items.toList());
   }
 
   // Toggle pilihan checkbox pada 1 item belanja
@@ -126,32 +127,32 @@ class CartController extends GetxController {
     final idsToRemove = selectedItemIds.toSet();
     items.removeWhere((item) => idsToRemove.contains(item.id));
     selectedItemIds.clear();
-    await localDataSource?.saveCartItems(items.toList());
+    await cartLocalDataSource?.saveItems(items.toList());
   }
 
   void clearCart() {
     items.clear();
     selectedItemIds.clear();
-    localDataSource?.clearCartItems();
+    cartLocalDataSource?.clear();
   }
 
   void toggleFavorite(ProductModel product) {
     if (favoriteProducts.containsKey(product.id)) {
       favoriteProducts.remove(product.id);
-      localDataSource?.removeFromWishlist(product.id);
+      productLocalDataSource?.removeFromWishlist(product.id);
     } else {
       favoriteProducts[product.id] = product;
-      localDataSource?.addToWishlist(product);
+      productLocalDataSource?.addToWishlist(product);
     }
   }
 
   void removeFavorite(String productId) {
     favoriteProducts.remove(productId);
-    localDataSource?.removeFromWishlist(productId);
+    productLocalDataSource?.removeFromWishlist(productId);
   }
 
   void clearFavorites() {
     favoriteProducts.clear();
-    localDataSource?.clearWishlist();
+    productLocalDataSource?.clearWishlist();
   }
 }

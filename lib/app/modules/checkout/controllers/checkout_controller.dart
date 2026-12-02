@@ -23,6 +23,9 @@ class CourierOption {
 
 class CheckoutController extends GetxController {
   static const discountAmount = 25000.0;
+  static const validCouponCodes = {'SMKBISA', 'KICKS10'};
+  static bool isValidCouponCode(String code) =>
+      validCouponCodes.contains(code.trim().toUpperCase());
 
   static const courierOptions = [
     CourierOption(label: 'JNE Regular', estimate: '2-3 hari', fee: 25000),
@@ -66,7 +69,7 @@ class CheckoutController extends GetxController {
 
   bool applyCoupon() {
     final code = couponController.text.trim().toUpperCase();
-    if (!{'SNEKISA', 'SNKISA', 'KICKS25'}.contains(code)) {
+    if (!isValidCouponCode(code)) {
       appliedCouponCode.value = null;
       Get.snackbar(
         'Kupon Tidak Valid',

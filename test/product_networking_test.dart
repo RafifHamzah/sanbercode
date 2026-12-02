@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:e_commerce/app/core/network/dio_exception.dart';
 import 'package:e_commerce/app/core/network/result.dart';
+import 'package:e_commerce/app/data/local/product_local_datasource.dart';
 import 'package:e_commerce/app/data/models/product_model.dart';
 import 'package:e_commerce/app/data/remote/product_remote_datasource.dart';
 import 'package:e_commerce/app/data/repository/product_repository.dart';
@@ -134,6 +135,26 @@ void main() {
       expect(result, isA<Failure<List<ProductModel>, String>>());
       expect((result as Failure<List<ProductModel>, String>).error, 'Offline');
     });
+
+    test(
+      'toggles and clears wishlist through local repository methods',
+      () async {
+        final localDataSource = _FakeProductLocalDataSource();
+        final repository = ProductRepositoryImpl(
+          _FakeProductRemoteDataSource(),
+          localDataSource,
+        );
+
+        expect(await repository.toggleWishlist(product), isTrue);
+        expect(repository.getWishlist(), [product]);
+        expect(await repository.toggleWishlist(product), isFalse);
+        expect(repository.getWishlist(), isEmpty);
+
+        await repository.toggleWishlist(product);
+        await repository.clearWishlist();
+        expect(repository.getWishlist(), isEmpty);
+      },
+    );
   });
 
   group('HomeController product loading', () {
@@ -147,6 +168,32 @@ void main() {
       expect(controller.products, [product]);
       expect(controller.isLoading.value, isFalse);
       expect(controller.errorMessage.value, isNull);
+    });
+
+    test('synchronizes persisted wishlist to the reactive favorite state', () {
+      final controller = _homeController(
+        _FakeProductRepository(result: Success([product]), wishlist: [product]),
+      );
+
+      controller.syncFavorites();
+
+      expect(controller.isFavorite(product), isTrue);
+      expect(controller.cartController.favoriteProducts[product.id], product);
+    });
+
+    test('updates reactive favorites when wishlist is toggled', () async {
+      final controller = _homeController(
+        _FakeProductRepository(
+          result: Success([product]),
+          wishlist: <ProductModel>[],
+        ),
+      );
+
+      await controller.toggleFavorite(product);
+      expect(controller.isFavorite(product), isTrue);
+
+      await controller.toggleFavorite(product);
+      expect(controller.isFavorite(product), isFalse);
     });
 
     test('shows an error when the first load fails', () async {
@@ -194,9 +241,70 @@ class _FakeProductRemoteDataSource implements ProductRemoteDataSource {
 
 class _FakeProductRepository implements ProductRepository {
   final Result<List<ProductModel>, String> result;
+  final List<ProductModel> wishlist;
 
-  const _FakeProductRepository({required this.result});
+  _FakeProductRepository({required this.result, this.wishlist = const []});
 
   @override
   Future<Result<List<ProductModel>, String>> fetchProducts() async => result;
+
+  @override
+  List<ProductModel> getWishlist() => List.unmodifiable(wishlist);
+
+  @override
+  Future<bool> toggleWishlist(ProductModel product) async {
+    final index = wishlist.indexWhere((item) => item.id == product.id);
+    if (index >= 0) {
+      wishlist.removeAt(index);
+      return false;
+    }
+    wishlist.add(product);
+    return true;
+  }
+
+  @override
+  Future<void> clearWishlist() async => wishlist.clear();
+}
+
+class _FakeProductLocalDataSource implements ProductLocalDataSource {
+  final cachedProducts = <ProductModel>[];
+  final wishlist = <String, ProductModel>{};
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  List<ProductModel> getCachedProducts() => List.unmodifiable(cachedProducts);
+
+  @override
+  Future<void> cacheProducts(List<ProductModel> products) async {
+    cachedProducts
+      ..clear()
+      ..addAll(products);
+  }
+
+  @override
+  List<ProductModel> getWishlist() => List.unmodifiable(wishlist.values);
+
+  @override
+  Future<void> saveWishlist(List<ProductModel> products) async {
+    wishlist
+      ..clear()
+      ..addEntries(products.map((product) => MapEntry(product.id, product)));
+  }
+
+  @override
+  Future<void> addToWishlist(ProductModel product) async {
+    wishlist[product.id] = product;
+  }
+
+  @override
+  Future<void> removeFromWishlist(String productId) async {
+    wishlist.remove(productId);
+  }
+
+  @override
+  Future<void> clearWishlist() async {
+    wishlist.clear();
+  }
 }

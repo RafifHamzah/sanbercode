@@ -45,6 +45,9 @@ class LoginController extends GetxController {
     final password = value ?? '';
     if (password.isEmpty) return 'Kata sandi wajib diisi.';
     if (password.length < 6) return 'Kata sandi minimal 6 karakter.';
+    if (!RegExp(r'[0-9]').hasMatch(password)) {
+      return 'Kata sandi harus memiliki minimal satu angka (0-9).';
+    }
     return null;
   }
 

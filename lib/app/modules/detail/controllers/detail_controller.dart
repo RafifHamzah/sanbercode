@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../../../data/models/product_model.dart';
+import '../../../data/repository/product_repository.dart';
 import '../../cart/controllers/cart_controller.dart';
 
 class DetailController extends GetxController {
@@ -42,8 +43,15 @@ class DetailController extends GetxController {
     if (quantity.value > 1) quantity.value--;
   }
 
-  void toggleFavorite() {
-    cartController.toggleFavorite(product);
+  Future<void> toggleFavorite() async {
+    final isFavorite = await Get.find<ProductRepository>().toggleWishlist(
+      product,
+    );
+    if (isFavorite) {
+      cartController.favoriteProducts[product.id] = product;
+    } else {
+      cartController.favoriteProducts.remove(product.id);
+    }
   }
 
   void addToCart() {
